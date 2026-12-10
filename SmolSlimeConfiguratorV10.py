@@ -27,6 +27,9 @@ FIRMWARE_REPOS = {
     "kounocom": "https://api.github.com/repos/kounocom/SlimeNRF-Firmware-CI/releases/latest",
 }
 CUSTOM_FIRMWARE = "Custom firmware file..."
+CURRENT_VERSION = 12
+GITHUB_RELEASES_API = "https://api.github.com/repos/ICantMakeThings/SmolSlimeConfigurator/releases/latest"
+GITHUB_RELEASES_URL = "https://github.com/ICantMakeThings/SmolSlimeConfigurator/releases"
 NRFUTIL_RELEASE_API = "https://api.github.com/repos/NordicSemiconductor/pc-nrfutil/releases/latest"
 
 
@@ -144,6 +147,9 @@ class AppBackend(QObject):
     localFirmwareChanged = Signal()
     themeChanged = Signal()
     tooltipsChanged = Signal()
+    autoConnectChanged = Signal()
+    checkUpdatesChanged = Signal()
+    updateAvailable = Signal(str, str)
     progressChanged = Signal()
 
     def __init__(self):
@@ -156,6 +162,8 @@ class AppBackend(QObject):
             "favorites": [],
             "theme": "Dark Green",
             "tooltips": True,
+            "auto_connect": True,
+            "check_updates": True,
         }
         self._load_settings()
         # Set variables and start serial
@@ -206,6 +214,10 @@ class AppBackend(QObject):
         self._settings.pop("advanced_mode", None)
         if not isinstance(self._settings.get("tooltips"), bool):
             self._settings["tooltips"] = True
+        if not isinstance(self._settings.get("auto_connect"), bool):
+            self._settings["auto_connect"] = True
+        if not isinstance(self._settings.get("check_updates"), bool):
+            self._settings["check_updates"] = True
         favorites = self._settings.get("favorites", [])
         if not isinstance(favorites, list):
             favorites = []
@@ -237,6 +249,7 @@ class AppBackend(QObject):
             and not self.connected
             and not self._auto_reconnect_port
             and not self._flash_in_progress
+            and self._settings.get("auto_connect", True)
         ):
             port = new_ports[0]
             self.logMessage.emit(f"New device detected on {port}; connecting...", "info")
@@ -303,6 +316,10 @@ class AppBackend(QObject):
     @Property(str, notify=connectionChanged)
     def connectionStatus(self):
         return f"Connected: {self._connected_port}" if self.connected else "Not connected"
+
+    @Property(str, notify=connectionChanged)
+    def connectedPort(self):
+        return self._connected_port
 
     @Property(list, notify=firmwareOptionsChanged)
     def firmwareOptions(self):
@@ -475,6 +492,55 @@ class AppBackend(QObject):
         self._settings["tooltips"] = enabled
         self._save_settings()
         self.tooltipsChanged.emit()
+
+    @Property(bool, notify=autoConnectChanged)
+    def autoConnectEnabled(self):
+        return self._settings.get("auto_connect", True)
+
+    @Slot(bool)
+    def setAutoConnectEnabled(self, enabled):
+        self._settings["auto_connect"] = enabled
+        self._save_settings()
+        self.autoConnectChanged.emit()
+
+    @Property(bool, notify=checkUpdatesChanged)
+    def checkUpdatesEnabled(self):
+        return self._settings.get("check_updates", True)
+
+    @Slot(bool)
+    def setCheckUpdatesEnabled(self, enabled):
+        self._settings["check_updates"] = enabled
+        self._save_settings()
+        self.checkUpdatesChanged.emit()
+
+    @Slot(str)
+    def openUrl(self, url):
+        QDesktopServices.openUrl(QUrl(url))
+
+    @Slot()
+    def checkForUpdates(self):
+        if not self._settings.get("check_updates", True):
+            return
+        threading.Thread(target=self._check_for_updates_thread, daemon=True).start()
+
+    def _check_for_updates_thread(self):
+        try:
+            headers = {"User-Agent": "SmolSlimeConfigurator", "Accept": "application/vnd.github+json"}
+            response = requests.get(GITHUB_RELEASES_API, headers=headers, timeout=10)
+            response.raise_for_status()
+            release = response.json()
+            tag = str(release.get("tag_name", ""))
+            digits = ""
+            for char in tag:
+                if char.isdigit():
+                    digits += char
+                elif digits:
+                    break
+            latest = int(digits) if digits else 0
+            if latest > CURRENT_VERSION:
+                self.updateAvailable.emit(tag, GITHUB_RELEASES_URL)
+        except Exception:
+            pass
 
     @Slot()
     def openRepository(self):
@@ -771,6 +837,7 @@ def main():
     engine.load(QUrl.fromLocalFile(str(qml_path)))
     if not engine.rootObjects():
         return 1
+    backend.checkForUpdates()
     # The MOST PORTAN' PART!!!
     return app.exec()
 

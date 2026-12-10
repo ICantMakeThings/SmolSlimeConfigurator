@@ -44,6 +44,8 @@ ApplicationWindow {
     property color accent: themes.accent
     property color line: themes.line
     property color paper: themes.panel
+    property string updateLatest: ""
+    property string updateUrl: ""
 
     width: 900
     height: 660
@@ -73,6 +75,11 @@ ApplicationWindow {
                     consoleScroll.contentY = Math.max(0, consoleScroll.contentHeight - consoleScroll.height)
                 })
             }
+        }
+        function onUpdateAvailable(latest, url) {
+            updateLatest = latest
+            updateUrl = url
+            updatePopup.open()
         }
     }
 
@@ -118,7 +125,7 @@ ApplicationWindow {
                 implicitHeight: 40
                 model: backend.ports
                 enabled: !backend.connected
-                displayText: currentText || "Select port"
+                displayText: backend.connected ? backend.connectedPort : (currentText || "Select port")
                 background: Rectangle { color: themes.headerControl; radius: 5; border.color: themes.headerBorder }
                 ToolTip.visible: hovered && backend.tooltipsEnabled
                 ToolTip.text: "Select the port for your device"
@@ -675,9 +682,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 42
                                     text: backend.tooltipsEnabled ? "Disable Tooltips" : "Enable Tooltips"
-                                    fillColor: themes.button
+                                    fillColor: backend.tooltipsEnabled ? "#4caf68" : "#e27770"
                                     labelColor: themes.buttonText
-                                    borderColor: themes.buttonBorder
+                                    borderColor: backend.tooltipsEnabled ? "#4caf68" : "#e27770"
                                     pressedColor: accent
                                     ToolTip.visible: hovered && backend.tooltipsEnabled
                                     ToolTip.text: "Yk what each button does? Turn off tooltips!"
@@ -695,10 +702,49 @@ ApplicationWindow {
                                     ToolTip.text: "github.com/ICantMakeThings/SmolSlimeConfigurator"
                                     onClicked: backend.openRepository()
                                 }
+                                ActionButton {
+                                    text: "ko-fi"
+                                    Layout.preferredWidth: 100
+                                    Layout.preferredHeight: 42
+                                    fillColor: themes.button
+                                    labelColor: themes.buttonText
+                                    borderColor: themes.buttonBorder
+                                    pressedColor: accent
+                                    ToolTip.visible: hovered && backend.tooltipsEnabled
+                                    ToolTip.text: "Support me on Ko-fi"
+                                    onClicked: backend.openUrl("https://ko-fi.com/icantmakethings")
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                ActionButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 42
+                                    text: backend.autoConnectEnabled ? "Disable Auto Device Connection" : "Enable Auto Device Connection"
+                                    fillColor: backend.autoConnectEnabled ? "#4caf68" : "#e27770"
+                                    labelColor: themes.buttonText
+                                    borderColor: backend.autoConnectEnabled ? "#4caf68" : "#e27770"
+                                    pressedColor: accent
+                                    ToolTip.visible: hovered && backend.tooltipsEnabled
+                                    ToolTip.text: "Automatically connect when a new device is detected"
+                                    onClicked: backend.setAutoConnectEnabled(!backend.autoConnectEnabled)
+                                }
+                                ActionButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 42
+                                    text: backend.checkUpdatesEnabled ? "Disable Check for Updates" : "Enable Check for Updates"
+                                    fillColor: backend.checkUpdatesEnabled ? "#4caf68" : "#e27770"
+                                    labelColor: themes.buttonText
+                                    borderColor: backend.checkUpdatesEnabled ? "#4caf68" : "#e27770"
+                                    pressedColor: accent
+                                    ToolTip.visible: hovered && backend.tooltipsEnabled
+                                    ToolTip.text: "Automatically check for new versions"
+                                    onClicked: backend.setCheckUpdatesEnabled(!backend.checkUpdatesEnabled)
+                                }
                             }
                             Label {
                                 Layout.alignment: Qt.AlignRight
-                                text: "SmolSlimeConfigurator Version 11 (" + backend.platformName + ")"
+                                text: "SmolSlimeConfigurator Version 12 (" + backend.platformName + ")"
                                 color: muted
                                 font.pixelSize: 11
                             }
@@ -800,6 +846,64 @@ ApplicationWindow {
             }
         }
     }
+    }
+    Popup {
+        id: updatePopup
+        modal: true
+        width: 340
+        x: (window.width - width) / 2
+        y: (window.height - implicitHeight) / 2
+        background: Rectangle { color: paper; border.color: line; radius: 8 }
+        contentItem: ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 12
+            Label {
+                text: "Update available"
+                color: ink
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Label {
+                text: "Version " + updateLatest + " is available. Open download page?"
+                color: muted
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                ActionButton {
+                    text: "Download"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    fillColor: themes.action
+                    labelColor: themes.actionText
+                    borderColor: themes.action
+                    pressedColor: accent
+                    onClicked: { backend.openUrl(updateUrl); updatePopup.close() }
+                }
+                ActionButton {
+                    text: "Cancel"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    fillColor: themes.button
+                    labelColor: themes.buttonText
+                    borderColor: themes.buttonBorder
+                    pressedColor: accent
+                    onClicked: updatePopup.close()
+                }
+                ActionButton {
+                    text: "Don't show again"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    fillColor: themes.button
+                    labelColor: themes.buttonText
+                    borderColor: themes.buttonBorder
+                    pressedColor: accent
+                    onClicked: { backend.setCheckUpdatesEnabled(false); updatePopup.close() }
+                }
+            }
+        }
     }
 
     function sendCustomCommand() {

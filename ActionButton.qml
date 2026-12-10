@@ -27,6 +27,7 @@ Button {
 
     contentItem: Text {
         text: control.text
+        textFormat: Text.PlainText
         font: control.font
         color: control.enabled ? control.labelColor : "#8c8c91"
         horizontalAlignment: Text.AlignHCenter
